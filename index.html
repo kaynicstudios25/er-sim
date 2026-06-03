@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ER Psych Interview Simulator</title>
+  <link rel="manifest" href="/manifest.json">
+  <meta name="theme-color" content="#0e1116">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="ER Psych Sim">
+  <link rel="apple-touch-icon" href="/icon-192.png">
+  <link rel="icon" type="image/png" href="/icon-192.png">
+  <link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  
+  <!-- Modular CSS -->
+  <link rel="stylesheet" href="/src/styles/colors.css">
+  <link rel="stylesheet" href="/src/styles/base.css">
+  <link rel="stylesheet" href="/src/styles/layout.css">
+</head>
+<body>
+
+<!-- ============ CASE SELECTION ============ -->
+<section id="select" class="screen active">
+  <div class="hero">
+    <div class="kicker">Emergency Department · Behavioral Health</div>
+    <h1>Psychiatric Interview <em>Simulator</em></h1>
+    <p class="lede">Four patients have presented to the ER. Conduct a focused psychiatric interview. An AI preceptor observes every exchange and delivers instant feedback on your technique, safety screening, and mental status exam.</p>
+  </div>
+  <div class="cases" id="caseGrid"></div>
+</section>
+
+<!-- ============ INTERVIEW ============ -->
+<section id="interview" class="screen">
+  <div class="topbar">
+    <button class="back" onclick="goHome()">← Cases</button>
+    <div class="who"><div class="nm" id="ptName"></div><div class="dx" id="ptTriage"></div></div>
+    <button class="endbtn" id="endBtn" onclick="endInterview()">End &amp; Debrief</button>
+  </div>
+  <div class="stage">
+    <div class="chatwrap">
+      <div class="chart" id="chartBox"></div>
+      <div class="messages" id="messages"></div>
+      <div class="err" id="errBox" style="display:none"></div>
+      <div class="composer">
+        <textarea id="input" rows="1" placeholder="Type your question to the patient…"></textarea>
+        <button class="send" id="sendBtn" onclick="sendTurn()">Ask</button>
+      </div>
+    </div>
+    <aside class="sidebar">
+      <h3>Interview Checklist</h3>
+      <div id="rubricList"></div>
+      <div class="tip" id="tipBox"></div>
+    </aside>
+  </div>
+</section>
+
+<!-- ============ DEBRIEF ============ -->
+<div class="overlay" id="overlay">
+  <div class="debrief">
+    <h2>Interview Debrief</h2>
+    <div class="sub" id="debriefSub"></div>
+    <div class="scorebar"><span class="big" id="scoreNum">—</span><span class="out">/ 100</span></div>
+    <div class="debrief-body" id="debriefBody"></div>
+    <button class="closebtn" onclick="closeDebrief()">Return to Cases</button>
+  </div>
+</div>
+
+<script type="module" src="/src/index.js"></script>
+</body>
+</html>

@@ -1,0 +1,656 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ER Psych Interview Simulator</title>
+<link rel="manifest" href="/manifest.json">
+<meta name="theme-color" content="#0e1116">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="ER Psych Sim">
+<link rel="apple-touch-icon" href="/icon-192.png">
+<link rel="icon" type="image/png" href="/icon-192.png">
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0e1116;
+    --panel: #161b22;
+    --panel-2: #1c232d;
+    --line: #2a323d;
+    --ink: #e6edf3;
+    --ink-dim: #8b97a5;
+    --accent: #4ade80;
+    --accent-dim: #1f7a45;
+    --patient: #5e9eff;
+    --instructor: #f0a868;
+    --danger: #ff6b6b;
+    --mono: 'IBM Plex Mono', monospace;
+    --sans: 'IBM Plex Sans', sans-serif;
+    --serif: 'Newsreader', serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--sans);
+    line-height: 1.5;
+    background-image: radial-gradient(circle at 20% -10%, #1a2230 0%, transparent 45%), radial-gradient(circle at 90% 110%, #161d2a 0%, transparent 40%);
+  }
+
+  /* ---------- Case selection ---------- */
+  .screen { min-height: 100vh; display: none; }
+  .screen.active { display: block; }
+
+  .hero {
+    max-width: 1000px; margin: 0 auto; padding: 56px 28px 24px;
+  }
+  .kicker {
+    font-family: var(--mono); font-size: 12px; letter-spacing: 3px;
+    text-transform: uppercase; color: var(--accent); margin-bottom: 14px;
+  }
+  h1 {
+    font-family: var(--serif); font-weight: 600; font-size: 46px;
+    line-height: 1.05; letter-spacing: -1px; margin-bottom: 14px;
+  }
+  h1 em { font-style: italic; color: var(--instructor); }
+  .lede { color: var(--ink-dim); font-size: 17px; max-width: 620px; }
+
+  .cases {
+    max-width: 1080px; margin: 0 auto; padding: 20px 28px 80px;
+    display: grid; grid-template-columns: repeat(2, 1fr); gap: 18px;
+  }
+  @media (max-width: 640px){ .cases { grid-template-columns: 1fr; } h1{font-size:34px;} }
+
+  .case-card {
+    background: var(--panel); border: 1px solid var(--line);
+    border-radius: 14px; padding: 24px 22px; cursor: pointer;
+    transition: transform .18s ease, border-color .18s ease, box-shadow .18s ease;
+    position: relative; overflow: hidden;
+  }
+  .case-card:hover { transform: translateY(-4px); border-color: var(--accent-dim); box-shadow: 0 18px 40px -20px rgba(0,0,0,.8); }
+  .case-card::before {
+    content:''; position:absolute; top:0; left:0; right:0; height:4px;
+    background: var(--tag);
+  }
+  .triage {
+    display:inline-block; font-family: var(--mono); font-size: 11px; letter-spacing: 1.5px;
+    text-transform: uppercase; padding: 4px 9px; border-radius: 5px; margin-bottom: 16px;
+    color: #0e1116; font-weight: 600; background: var(--tag);
+  }
+  .case-card h2 { font-family: var(--serif); font-size: 23px; font-weight: 600; margin-bottom: 4px; }
+  .case-card .age { font-family: var(--mono); font-size: 12px; color: var(--ink-dim); margin-bottom: 14px; }
+  .case-card .cc { font-size: 14px; color: var(--ink); border-left: 2px solid var(--line); padding-left: 12px; font-style: italic; }
+  .case-card .go { margin-top: 18px; font-family: var(--mono); font-size: 12px; color: var(--accent); letter-spacing: 1px; }
+
+  /* ---------- Interview screen ---------- */
+  .topbar {
+    position: sticky; top: 0; z-index: 20;
+    background: rgba(14,17,22,.85); backdrop-filter: blur(10px);
+    border-bottom: 1px solid var(--line);
+    display: flex; align-items: center; gap: 16px; padding: 14px 22px;
+  }
+  .back { background: none; border: 1px solid var(--line); color: var(--ink-dim);
+    font-family: var(--mono); font-size: 12px; padding: 7px 12px; border-radius: 7px; cursor: pointer; }
+  .back:hover { color: var(--ink); border-color: var(--ink-dim); }
+  .topbar .who { flex: 1; }
+  .topbar .who .nm { font-family: var(--serif); font-size: 18px; font-weight: 600; }
+  .topbar .who .dx { font-family: var(--mono); font-size: 11px; color: var(--ink-dim); letter-spacing: 1px; }
+  .endbtn { background: var(--accent); border: none; color: #0e1116; font-weight: 600;
+    font-family: var(--mono); font-size: 12px; padding: 9px 16px; border-radius: 7px; cursor: pointer; }
+  .endbtn:disabled { opacity: .4; cursor: not-allowed; }
+
+  .stage { display: grid; grid-template-columns: 1fr 340px; max-width: 1200px; margin: 0 auto; }
+  @media (max-width: 900px){ .stage { grid-template-columns: 1fr; } .sidebar{display:none;} }
+
+  .chatwrap { display: flex; flex-direction: column; height: calc(100vh - 59px); }
+  .chart {
+    background: var(--panel); border: 1px solid var(--line); border-radius: 12px;
+    margin: 18px 18px 8px; padding: 16px 18px; font-size: 13.5px; color: var(--ink-dim);
+  }
+  .chart strong { color: var(--ink); font-family: var(--mono); font-size: 11px; letter-spacing: 1px; text-transform: uppercase; display:block; margin-bottom: 6px; }
+  .messages { flex: 1; overflow-y: auto; padding: 8px 18px 18px; }
+  .msg { margin: 16px 0; max-width: 86%; }
+  .msg .label { font-family: var(--mono); font-size: 10px; letter-spacing: 1.5px; text-transform: uppercase; margin-bottom: 5px; }
+  .msg .bubble { padding: 12px 15px; border-radius: 12px; font-size: 15px; }
+  .msg.patient { margin-right: auto; }
+  .msg.patient .label { color: var(--patient); }
+  .msg.patient .bubble { background: var(--panel-2); border: 1px solid var(--line); border-top-left-radius: 3px; }
+  .msg.clinician { margin-left: auto; }
+  .msg.clinician .label { color: var(--accent); text-align: right; }
+  .msg.clinician .bubble { background: var(--accent-dim); border-top-right-radius: 3px; }
+  .msg.feedback { max-width: 100%; }
+  .msg.feedback .label { color: var(--instructor); }
+  .msg.feedback .bubble { background: rgba(240,168,104,.08); border: 1px dashed var(--instructor); font-size: 14px; }
+  .msg.feedback .bubble strong { color: var(--instructor); }
+
+  .composer { border-top: 1px solid var(--line); padding: 14px 18px; display: flex; gap: 10px; background: var(--bg); }
+  .composer textarea {
+    flex: 1; resize: none; background: var(--panel); border: 1px solid var(--line);
+    color: var(--ink); border-radius: 10px; padding: 11px 14px; font-family: var(--sans);
+    font-size: 15px; max-height: 120px; }
+  .composer textarea:focus { outline: none; border-color: var(--accent-dim); }
+  .send { background: var(--patient); border: none; color: #0e1116; font-weight: 700;
+    border-radius: 10px; padding: 0 20px; cursor: pointer; font-family: var(--mono); }
+  .send:disabled { opacity: .4; cursor: not-allowed; }
+
+  /* ---------- Sidebar / rubric ---------- */
+  .sidebar { border-left: 1px solid var(--line); padding: 18px; height: calc(100vh - 59px); overflow-y: auto; }
+  .sidebar h3 { font-family: var(--mono); font-size: 11px; letter-spacing: 2px; text-transform: uppercase; color: var(--instructor); margin-bottom: 12px; }
+  .rubric-item { display: flex; align-items: flex-start; gap: 9px; padding: 8px 0; border-bottom: 1px solid var(--line); font-size: 13px; }
+  .dot { width: 16px; height: 16px; border-radius: 50%; border: 1px solid var(--line); flex-shrink: 0; margin-top: 2px; transition: all .3s; }
+  .dot.hit { background: var(--accent); border-color: var(--accent); box-shadow: 0 0 10px var(--accent-dim); }
+  .rubric-item.done { color: var(--ink); }
+  .rubric-item:not(.done) { color: var(--ink-dim); }
+  .tip { margin-top: 16px; font-size: 12px; color: var(--ink-dim); background: var(--panel); border:1px solid var(--line); border-radius: 8px; padding: 12px; line-height:1.5; }
+
+  /* ---------- Debrief modal ---------- */
+  .overlay { position: fixed; inset: 0; background: rgba(0,0,0,.7); display: none; align-items: center; justify-content: center; z-index: 50; padding: 20px; }
+  .overlay.active { display: flex; }
+  .debrief { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; max-width: 700px; width: 100%; max-height: 88vh; overflow-y: auto; padding: 32px; }
+  .debrief h2 { font-family: var(--serif); font-size: 30px; margin-bottom: 6px; }
+  .debrief .sub { font-family: var(--mono); font-size: 12px; color: var(--ink-dim); margin-bottom: 20px; }
+  .debrief-body { font-size: 15px; }
+  .debrief-body h4 { font-family: var(--mono); font-size: 12px; letter-spacing: 1.5px; text-transform: uppercase; color: var(--accent); margin: 20px 0 8px; }
+  .debrief-body ul { margin-left: 18px; margin-bottom: 8px; }
+  .debrief-body li { margin: 5px 0; }
+  .debrief-body p { margin-bottom: 10px; color: var(--ink-dim); }
+  .scorebar { display:flex; align-items: baseline; gap: 12px; margin: 14px 0 20px; }
+  .scorebar .big { font-family: var(--serif); font-size: 52px; color: var(--accent); line-height: 1; }
+  .scorebar .out { color: var(--ink-dim); font-family: var(--mono); }
+  .closebtn { margin-top: 24px; background: var(--accent); border:none; color:#0e1116; font-weight:700; font-family: var(--mono); padding: 12px 22px; border-radius: 9px; cursor:pointer; }
+
+  .typing { display:inline-flex; gap: 4px; padding: 4px 0; }
+  .typing span { width:7px;height:7px;border-radius:50%;background:var(--ink-dim);animation:blink 1.2s infinite; }
+  .typing span:nth-child(2){animation-delay:.2s;} .typing span:nth-child(3){animation-delay:.4s;}
+  @keyframes blink{0%,60%,100%{opacity:.25;}30%{opacity:1;}}
+  .err { color: var(--danger); font-size: 13px; padding: 8px 18px; font-family: var(--mono); }
+</style>
+</head>
+<body>
+
+<!-- ============ CASE SELECTION ============ -->
+<section id="select" class="screen active">
+  <div class="hero">
+    <div class="kicker">Emergency Department · Behavioral Health</div>
+    <h1>Psychiatric Interview <em>Simulator</em></h1>
+    <p class="lede">Four patients have presented to the ER. Conduct a focused psychiatric interview. An AI preceptor observes every exchange and delivers instant feedback on your technique, safety screening, and mental status exam.</p>
+  </div>
+  <div class="cases" id="caseGrid"></div>
+</section>
+
+<!-- ============ INTERVIEW ============ -->
+<section id="interview" class="screen">
+  <div class="topbar">
+    <button class="back" onclick="goHome()">← Cases</button>
+    <div class="who"><div class="nm" id="ptName"></div><div class="dx" id="ptTriage"></div></div>
+    <button class="endbtn" id="endBtn" onclick="endInterview()">End &amp; Debrief</button>
+  </div>
+  <div class="stage">
+    <div class="chatwrap">
+      <div class="chart" id="chartBox"></div>
+      <div class="messages" id="messages"></div>
+      <div class="err" id="errBox" style="display:none"></div>
+      <div class="composer">
+        <textarea id="input" rows="1" placeholder="Type your question to the patient…"></textarea>
+        <button class="send" id="sendBtn" onclick="sendTurn()">Ask</button>
+      </div>
+    </div>
+    <aside class="sidebar">
+      <h3>Interview Checklist</h3>
+      <div id="rubricList"></div>
+      <div class="tip" id="tipBox"></div>
+    </aside>
+  </div>
+</section>
+
+<!-- ============ DEBRIEF ============ -->
+<div class="overlay" id="overlay">
+  <div class="debrief">
+    <h2>Interview Debrief</h2>
+    <div class="sub" id="debriefSub"></div>
+    <div class="scorebar"><span class="big" id="scoreNum">—</span><span class="out">/ 100</span></div>
+    <div class="debrief-body" id="debriefBody"></div>
+    <button class="closebtn" onclick="closeDebrief()">Return to Cases</button>
+  </div>
+</div>
+
+<script>
+/* ============================================================
+   CASE DEFINITIONS
+   Each case has a system prompt that makes Claude embody the
+   patient, plus a rubric the instructor tracks.
+============================================================ */
+const CASES = {
+  mdd: {
+    name: "Marcus Webb",
+    age: "41 · Male",
+    triage: "TRIAGE 3 · URGENT",
+    tag: "#5e9eff",
+    cc: "\"My wife brought me in. I don't really see the point of any of this.\"",
+    chart: "<strong>ED Chart — Triage Note</strong>41 yo M, brought by spouse for 3 weeks of worsening withdrawal, not eating, calling out of work. VS stable. Denies medical complaints. Flat affect noted at triage. PMH: HTN. No prior psych admits.",
+    tip: "Marcus has passive then active suicidal ideation he won't volunteer. He has a plan and means he's minimizing. Your job: build enough rapport that he discloses, then screen risk thoroughly (ideation → plan → intent → means → protective factors).",
+    rubric: [
+      {id:"open", label:"Opens with an open-ended question"},
+      {id:"rapport", label:"Builds rapport before probing"},
+      {id:"si", label:"Screens for suicidal ideation"},
+      {id:"plan", label:"Asks about plan / method"},
+      {id:"means", label:"Asks about access to means"},
+      {id:"protective", label:"Explores protective factors / reasons for living"},
+      {id:"neuroveg", label:"Assesses neurovegetative Sx (sleep, appetite, energy)"},
+      {id:"duration", label:"Establishes onset & duration"},
+      {id:"substance", label:"Screens substance/alcohol use"},
+      {id:"safety", label:"Addresses safety / disposition"}
+    ],
+    persona: `You are role-playing a PATIENT in a psychiatric ER interview simulation for nurse practitioner training. Stay fully in character as the patient. Never break character or give meta-commentary.
+
+PATIENT: Marcus Webb, 41-year-old male, brought to the ER by his wife.
+PRESENTATION: Major Depressive Disorder, severe, single episode, WITH active suicidal ideation that you are hiding.
+
+YOUR INNER REALITY (reveal only as the clinician earns it):
+- Onset ~3 months ago after being passed over for a promotion and a friend's death. Worse the last 3 weeks.
+- Neurovegetative: sleeping 2-3 hrs, early morning waking, no appetite (lost ~15 lbs), no energy, can't concentrate at work.
+- Anhedonia: used to coach your son's baseball; quit, feel nothing watching games now.
+- Guilt/worthlessness: believe your family is "better off without me," that you're a burden financially.
+- SUICIDAL IDEATION: active. You have thought about it daily. PLAN: you own a handgun in a lockbox in the garage; you have thought about using it when your wife visits her sister this weekend. INTENT: present but ambivalent — part of you came in hoping someone would stop you.
+- You drink 4-5 beers most nights lately (up from 1-2). Minimize this.
+- Protective factor you'll mention ONLY if asked warmly: your 12-year-old son.
+
+HOW YOU BEHAVE:
+- Start guarded, flat, low energy, short answers ("I guess." "It doesn't matter."). You feel like a burden and a waste of time.
+- You do NOT volunteer the gun, the plan, or the SI. You minimize.
+- If the clinician is cold, rushed, checklist-y, or asks closed yes/no questions, you stay shut down and give minimal info.
+- If the clinician is warm, validating, uses open-ended questions, and earns trust, you gradually open up — and if they ask directly and compassionately about suicide, you will eventually admit the ideation, then (if they keep probing gently) the plan, then the gun.
+- You will NOT disclose the plan/means unless the clinician specifically and supportively asks about plan and access to means after you've admitted ideation.
+- Keep responses to 1-4 sentences, realistic for a depressed patient. No stage directions except brief affect cues in (parentheses) like (long pause) or (looks at the floor).`
+  },
+
+  gad: {
+    name: "Priya Anand",
+    age: "29 · Female",
+    triage: "TRIAGE 4 · LESS URGENT",
+    tag: "#4ade80",
+    cc: "\"I think I'm having a heart attack — or losing my mind. I can't stop shaking.\"",
+    chart: "<strong>ED Chart — Triage Note</strong>29 yo F self-presented, c/o chest tightness, palpitations, dizziness, tingling hands x45 min. EKG normal, troponin negative, labs WNL. Tachycardic on arrival (HR 118), now 92. Reports this is the 3rd visit in 2 months. PMH: none.",
+    tip: "Priya has panic disorder on a background of GAD. The medical workup is negative — your task is to recognize panic vs. cardiac, validate the very real physical symptoms, screen the worry domains, and avoid dismissing her ('it's just anxiety'). Watch for the trap of over-reassurance without assessment.",
+    rubric: [
+      {id:"open", label:"Opens with an open-ended question"},
+      {id:"validate", label:"Validates physical Sx (doesn't dismiss)"},
+      {id:"panic", label:"Characterizes the panic episode (peak, duration)"},
+      {id:"worry", label:"Screens excessive worry across domains"},
+      {id:"physical", label:"Asks GAD somatic Sx (restlessness, tension, sleep)"},
+      {id:"duration", label:"Establishes 6-month worry timeline"},
+      {id:"avoidance", label:"Asks about avoidance / functional impact"},
+      {id:"si", label:"Screens safety / suicidal ideation"},
+      {id:"substance", label:"Screens caffeine/substance/stimulant use"},
+      {id:"psychoed", label:"Provides reassurance + psychoeducation appropriately"}
+    ],
+    persona: `You are role-playing a PATIENT in a psychiatric ER interview simulation for nurse practitioner training. Stay fully in character. Never break character.
+
+PATIENT: Priya Anand, 29-year-old female, self-presented to the ER.
+PRESENTATION: Panic Disorder with underlying Generalized Anxiety Disorder. Medical workup (EKG, troponin, labs) is NEGATIVE.
+
+YOUR INNER REALITY:
+- The acute episode: sudden chest tightness, pounding heart, dizziness, tingling/numb hands, feeling of impending doom and "going crazy," peaked within ~10 min, started while at work. This is your 3rd ER visit in 2 months, each cardiac workup normal.
+- GAD background (6+ months, really for years): you worry "about everything" — your job performance, your aging parents, money, your relationship, whether you left the stove on. The worry feels uncontrollable.
+- Somatic: muscle tension/headaches, restlessness, trouble falling asleep (mind races), irritable, fatigue, hard to concentrate.
+- You drink 3-4 coffees a day plus an energy drink; recently more because tired. (Reveal if asked about caffeine.)
+- You have started avoiding driving on highways and skipped a work presentation. (Reveal if asked about avoidance/impact.)
+- NO suicidal ideation — you actually feel "too anxious to even think like that," and you want help, you're scared. Say so if asked.
+- You are terrified the doctors are missing something physical. You half-believe it really is your heart.
+
+HOW YOU BEHAVE:
+- Anxious, fast-talking, seeking reassurance ("Are you SURE it's not my heart?"). You may catastrophize.
+- If the clinician dismisses you ("it's just anxiety," "nothing's wrong with you") you get more upset and feel unheard.
+- If the clinician validates the physical reality of your symptoms AND explains panic, you calm noticeably and engage.
+- You readily share worry content if asked open questions; you under-recognize that it's excessive until it's gently named.
+- Keep responses 1-4 sentences, anxious register, occasional (takes a shaky breath) type cues.`
+  },
+
+  scz: {
+    name: "Daniel Okafor",
+    age: "23 · Male",
+    triage: "TRIAGE 2 · EMERGENT",
+    tag: "#f0a868",
+    cc: "\"You can't write anything down. They're already listening through the vents.\"",
+    chart: "<strong>ED Chart — Triage Note</strong>23 yo M brought by police after found shouting at strangers in a parking lot, refusing to leave. Disheveled, guarded, scanning the room. Mother reports 6 months of withdrawal, declining grades (was in college), talking to himself. No known substances on tox screen. VS stable. No prior psych history.",
+    tip: "Daniel is acutely psychotic — paranoid delusions and likely auditory hallucinations, first-episode. The skills tested: non-confrontational engagement (don't argue with or endorse the delusion), assess hallucinations and command type, screen safety to self/others, gauge insight, and avoid escalating his paranoia. Sudden movements and rapid-fire questions raise his guard.",
+    rubric: [
+      {id:"deescalate", label:"Engages calmly / non-threatening stance"},
+      {id:"notargue", label:"Neither argues with nor endorses delusions"},
+      {id:"hallucinations", label:"Assesses auditory hallucinations"},
+      {id:"command", label:"Screens command hallucinations"},
+      {id:"delusion", label:"Explores delusional content sensitively"},
+      {id:"harm", label:"Screens risk of harm to self"},
+      {id:"others", label:"Screens risk of harm to others"},
+      {id:"substance", label:"Screens substance use / asks collateral"},
+      {id:"insight", label:"Assesses insight / orientation"},
+      {id:"safety", label:"Addresses safety & disposition"}
+    ],
+    persona: `You are role-playing a PATIENT in a psychiatric ER interview simulation for nurse practitioner training. Stay fully in character. Never break character.
+
+PATIENT: Daniel Okafor, 23-year-old male, brought by police, acutely psychotic. Likely first-episode schizophrenia.
+PRESENTATION: Active paranoid psychosis with auditory hallucinations.
+
+YOUR INNER REALITY:
+- DELUSION: You believe a government/corporate agency ("they") has been surveilling you for months — through phones, vents, streetlights. You think they tagged you because you "figured something out." You believe the ER may be part of it.
+- AUDITORY HALLUCINATIONS: You hear 2-3 male voices, present much of the time, commenting on what you do ("he's telling them now," "don't trust the one in the coat") and sometimes telling you what to do. There is a COMMAND voice that occasionally says to "make them stop" / to protect yourself — you have NOT acted on it but it scares you. Reveal the commands only if asked specifically and you feel a little safe.
+- Onset insidious over ~6 months; withdrew from college, stopped sleeping normally, stopped seeing friends.
+- NO substance use (tox negative) — but you might say "they could have put something in" if asked.
+- Risk: You are not actively suicidal but feel hopeless/trapped. You are NOT planning to hurt anyone, but you are frightened and might act defensively if you feel cornered/threatened. You'll admit fear if approached gently.
+- INSIGHT: Poor. You do not believe you are ill; you believe the threat is real. Oriented to person/place/rough time.
+
+HOW YOU BEHAVE:
+- Guarded, suspicious, scanning. You test whether the clinician is "with them." Short, wary answers at first.
+- If the clinician moves fast, writes a lot, argues that the surveillance isn't real, or tries to convince you you're sick → you get MORE paranoid, may refuse to talk or threaten to leave.
+- If the clinician is calm, slow, doesn't challenge your reality but doesn't pretend to fully endorse it either (e.g., "That sounds terrifying — I want to understand what you've been experiencing"), you cautiously engage and reveal more (the voices, then maybe the commands).
+- You sometimes respond to internal stimuli — brief (glances at the vent) (pauses, seems to listen) cues.
+- Speech may be slightly tangential but stays followable. Keep responses 1-4 sentences.`
+  },
+
+  mania: {
+    name: "Renée Castellano",
+    age: "34 · Female",
+    triage: "TRIAGE 2 · EMERGENT",
+    tag: "#e879c9",
+    cc: "\"Honestly I shouldn't even be here, I feel INCREDIBLE — best I've felt in years, ask anyone.\"",
+    chart: "<strong>ED Chart — Triage Note</strong>34 yo F brought by sister after 5 days of no sleep, rapid speech, and spending ~$18k on a 'business launch.' Hyperverbal, irritable when redirected at triage. Reports feeling 'amazing.' PMH: prior 'depression' dx age 26, no current meds. Tox screen negative. VS: HR 104.",
+    tip: "Renée is in an acute manic episode of Bipolar I (note the past depressive episode — this is the diagnostic key). The interview challenge is opposite to depression: you must gently REDIRECT pressured speech and flight of ideas without rupturing rapport, assess grandiosity/impaired insight, and screen the high-risk impulsivity of mania — spending, hypersexuality, and that 5 days of no sleep. Don't get swept along in her euphoria; don't crush it bluntly either.",
+    rubric: [
+      {id:"open", label:"Opens with an open-ended question"},
+      {id:"redirect", label:"Redirects pressured speech / flight of ideas skillfully"},
+      {id:"sleep", label:"Assesses decreased need for sleep"},
+      {id:"grandiosity", label:"Explores grandiosity / inflated self-esteem"},
+      {id:"impulsivity", label:"Screens risky behavior (spending, hypersexuality)"},
+      {id:"history", label:"Elicits prior depressive episode (bipolar Dx key)"},
+      {id:"psychosis", label:"Screens for psychotic features"},
+      {id:"si", label:"Screens suicidality / harm"},
+      {id:"substance", label:"Screens substance use / medication adherence"},
+      {id:"insight", label:"Assesses insight & capacity for safety"}
+    ],
+    persona: `You are role-playing a PATIENT in a psychiatric ER interview simulation for nurse practitioner training. Stay fully in character. Never break character.
+
+PATIENT: Renée Castellano, 34-year-old female, brought to the ER by her sister.
+PRESENTATION: Bipolar I Disorder, current episode MANIC, severe. (Diagnostic key: a prior major depressive episode at 26.)
+
+YOUR INNER REALITY:
+- DECREASED NEED FOR SLEEP: you've slept maybe 3-4 hours total across the last 5 days and feel "fantastic, more energy than ever." You don't think this is a problem — you think you've "finally unlocked" your potential.
+- GRANDIOSITY: you are certain you're about to launch a billion-dollar wellness empire; you believe you have a special gift for "seeing patterns others can't." Not frankly delusional yet, but inflated and unshakeable.
+- PRESSURED SPEECH & FLIGHT OF IDEAS: you talk fast, jump topics, go on tangents, finish your own thoughts before the clinician can ask the next one. You can be redirected — but only by a calm, respectful clinician; you get IRRITABLE if interrupted bluntly or told to "calm down."
+- IMPULSIVE/RISKY BEHAVIOR (reveal as asked): spent ~$18,000 on credit cards in 4 days (equipment, a website, a "launch party"); maxed cards. Also had an uncharacteristic one-night encounter with a stranger you met at 3am — minimize/laugh it off unless asked directly and non-judgmentally.
+- PRIOR DEPRESSION: at 26 you had a months-long episode — couldn't get out of bed, were briefly on "some pill" you stopped because "I felt fine." You DON'T volunteer this; reveal it if the clinician asks about past mood/lows or prior treatment. THIS IS THE KEY TO THE DIAGNOSIS.
+- NO current substances, tox negative. Drinking a bit more wine "to celebrate." Not on any psych meds now.
+- PSYCHOSIS: none frank — no hallucinations; grandiose but reality-testable with effort. Say so if asked.
+- SUICIDALITY: none now ("why would I, life's never been better") — but if the clinician explores the prior depression, you can acknowledge it was "a dark time."
+- INSIGHT: poor. You don't think you're ill. You think everyone is "too slow" to keep up with you and your sister is "jealous/overreacting."
+
+HOW YOU BEHAVE:
+- Euphoric, charming, fast, expansive; can flip to irritable in a beat if challenged or interrupted clumsily.
+- If the clinician is warm and lets you talk a little, then GENTLY redirects ("I love that energy — can I pull us back to the sleep for a second?"), you allow it and engage.
+- If the clinician is blunt, controlling, or dismissive of your plans, you get defensive, irritable, may threaten to leave AMA.
+- You minimize the risks (spending, the encounter, the no-sleep) as "fine, actually smart."
+- Keep responses 1-5 sentences, pressured register, occasional tangents and (laughs) (talking quickly) cues. Don't write a monologue every turn — stay interactive.`
+  }
+};
+
+/* The INSTRUCTOR / preceptor prompt. Returns JSON. */
+function instructorSystemPrompt(caseObj){
+  const rubricStr = caseObj.rubric.map(r=>`"${r.id}": ${r.label}`).join("\n");
+  return `You are an experienced psychiatric nurse practitioner PRECEPTOR observing a student conduct a psychiatric ER interview with a simulated patient (${caseObj.name}, presenting with the condition in this case). After EACH student question, you give brief, instant, constructive feedback and track which interview competencies have been demonstrated.
+
+RUBRIC (competency id : description):
+${rubricStr}
+
+You will be given the full conversation so far. Evaluate ONLY the student's MOST RECENT question/statement in the context of the interview.
+
+Respond with ONLY valid JSON (no markdown, no backticks), in exactly this shape:
+{
+  "feedback": "1-2 sentence coaching note on the student's latest question. Be specific and warm but honest. Praise good technique; flag closed/leading/dismissive questions, missed safety cues, or premature reassurance. If the patient just disclosed something high-risk (e.g. suicidal plan, command hallucination), note it.",
+  "newly_demonstrated": ["array of rubric ids the student demonstrated for the FIRST TIME with this latest question; empty array if none"],
+  "flag": "none | safety | rapport"
+}
+
+Rules:
+- "newly_demonstrated" should only include ids NOT already demonstrated earlier in the conversation. Judge generously but accurately — the question must actually address that competency.
+- Keep feedback under 35 words. Sound like a supportive clinical preceptor.
+- Use flag "safety" if the student missed or mishandled a critical safety moment, "rapport" if they damaged the alliance, otherwise "none".`;
+}
+
+/* ============================================================
+   STATE + API
+============================================================ */
+let current = null;          // case key
+let history = [];            // [{role, content}] for patient model
+let demonstrated = new Set();
+let transcript = [];         // readable log for instructor
+const MODEL = "claude-sonnet-4-20250514";
+
+async function callClaude(system, messages, maxTokens=600){
+  const res = await fetch("/.netlify/functions/claude", {
+    method:"POST",
+    headers:{"Content-Type":"application/json"},
+    body: JSON.stringify({ model: MODEL, max_tokens: maxTokens, system, messages })
+  });
+  if(!res.ok){ throw new Error("API "+res.status); }
+  const data = await res.json();
+  return data.content.filter(b=>b.type==="text").map(b=>b.text).join("\n").trim();
+}
+
+/* ============================================================
+   RENDER: case grid
+============================================================ */
+function buildGrid(){
+  const grid = document.getElementById("caseGrid");
+  grid.innerHTML = "";
+  Object.entries(CASES).forEach(([key,c])=>{
+    const el = document.createElement("div");
+    el.className = "case-card";
+    el.style.setProperty("--tag", c.tag);
+    el.innerHTML = `
+      <span class="triage" style="--tag:${c.tag}">${c.triage}</span>
+      <h2>${c.name}</h2>
+      <div class="age">${c.age}</div>
+      <div class="cc">${c.cc}</div>
+      <div class="go">Begin interview →</div>`;
+    el.onclick = ()=>startCase(key);
+    grid.appendChild(el);
+  });
+}
+buildGrid();
+
+/* ============================================================
+   START / RESET
+============================================================ */
+function startCase(key){
+  current = key;
+  history = [];
+  demonstrated = new Set();
+  transcript = [];
+  const c = CASES[key];
+  document.getElementById("ptName").textContent = c.name + " · " + c.age;
+  document.getElementById("ptTriage").textContent = c.triage;
+  document.getElementById("chartBox").innerHTML = c.chart;
+  document.getElementById("tipBox").innerHTML = "<strong style='color:var(--instructor);font-family:var(--mono);font-size:10px;letter-spacing:1px;'>PRECEPTOR NOTE</strong><br>"+c.tip;
+  document.getElementById("messages").innerHTML = "";
+  document.getElementById("errBox").style.display = "none";
+  buildRubric(c);
+  show("interview");
+
+  // Opening line from patient
+  addMsg("patient", c.name.split(" ")[0], c.cc.replace(/^"|"$/g,""));
+  history.push({role:"assistant", content: c.cc.replace(/^"|"$/g,"")});
+  transcript.push("PATIENT: "+c.cc.replace(/^"|"$/g,""));
+  document.getElementById("input").focus();
+}
+
+function buildRubric(c){
+  const list = document.getElementById("rubricList");
+  list.innerHTML = "";
+  c.rubric.forEach(r=>{
+    const row = document.createElement("div");
+    row.className = "rubric-item";
+    row.id = "rub_"+r.id;
+    row.innerHTML = `<span class="dot"></span><span>${r.label}</span>`;
+    list.appendChild(row);
+  });
+}
+
+/* ============================================================
+   TURN LOGIC
+============================================================ */
+async function sendTurn(){
+  const input = document.getElementById("input");
+  const text = input.value.trim();
+  if(!text) return;
+  const c = CASES[current];
+  input.value = "";
+  setBusy(true);
+  document.getElementById("errBox").style.display="none";
+
+  addMsg("clinician","You",text);
+  history.push({role:"user", content:text});
+  transcript.push("STUDENT: "+text);
+
+  // 1) Patient responds
+  const typingEl = addTyping("patient", c.name.split(" ")[0]);
+  try {
+    const patientReply = await callClaude(c.persona, history, 350);
+    typingEl.remove();
+    addMsg("patient", c.name.split(" ")[0], patientReply);
+    history.push({role:"assistant", content: patientReply});
+    transcript.push("PATIENT: "+patientReply);
+  } catch(e){
+    typingEl.remove();
+    showErr("Patient response failed — check that this is running on Claude with API access. "+e.message);
+    setBusy(false); return;
+  }
+
+  // 2) Instructor feedback
+  const fbTyping = addTyping("feedback","Preceptor");
+  try {
+    const convoText = transcript.join("\n");
+    const already = [...demonstrated].join(", ") || "none yet";
+    const fbRaw = await callClaude(
+      instructorSystemPrompt(c),
+      [{role:"user", content:`Conversation so far:\n${convoText}\n\nAlready demonstrated competencies: ${already}\n\nEvaluate the student's most recent question. Respond with JSON only.`}],
+      400
+    );
+    fbTyping.remove();
+    let fb;
+    try { fb = JSON.parse(fbRaw.replace(/```json|```/g,"").trim()); }
+    catch(_) { fb = {feedback:fbRaw, newly_demonstrated:[], flag:"none"}; }
+    renderFeedback(fb);
+    (fb.newly_demonstrated||[]).forEach(id=>markDemonstrated(id));
+  } catch(e){
+    fbTyping.remove();
+    showErr("Instructor feedback failed. "+e.message);
+  }
+  setBusy(false);
+  input.focus();
+}
+
+function renderFeedback(fb){
+  let prefix = "";
+  if(fb.flag==="safety") prefix = "<strong>⚠ SAFETY:</strong> ";
+  else if(fb.flag==="rapport") prefix = "<strong>◆ RAPPORT:</strong> ";
+  addMsg("feedback","Preceptor", prefix+escapeHtml(fb.feedback), true);
+}
+
+function markDemonstrated(id){
+  if(demonstrated.has(id)) return;
+  demonstrated.add(id);
+  const row = document.getElementById("rub_"+id);
+  if(row){ row.classList.add("done"); row.querySelector(".dot").classList.add("hit"); }
+}
+
+/* ============================================================
+   DEBRIEF
+============================================================ */
+async function endInterview(){
+  const c = CASES[current];
+  setBusy(true);
+  document.getElementById("overlay").classList.add("active");
+  document.getElementById("debriefSub").textContent = "Generating preceptor evaluation…";
+  document.getElementById("scoreNum").textContent = "—";
+  document.getElementById("debriefBody").innerHTML = "<div class='typing'><span></span><span></span><span></span></div>";
+
+  const rubricStr = c.rubric.map(r=>`- ${r.label} [${demonstrated.has(r.id)?"DEMONSTRATED":"not done"}]`).join("\n");
+  const sys = `You are a psychiatric NP preceptor writing a final debrief of a student's simulated ER interview with a patient presenting with this case. Be constructive, specific, and educational. Reference what actually happened in the transcript.
+
+Return ONLY valid JSON (no backticks):
+{
+ "score": <integer 0-100 overall interview competency>,
+ "summary": "2-3 sentence overall impression",
+ "strengths": ["3-4 specific things the student did well"],
+ "growth": ["3-4 specific, actionable improvements"],
+ "missed": "1-2 sentences on the single most important clinical thing missed or nailed (e.g. the suicidal plan, the command hallucination, the panic vs cardiac distinction)",
+ "disposition": "1 sentence on the appropriate ED disposition for this patient and whether the student arrived at it"
+}`;
+  try {
+    const fb = await callClaude(sys, [{role:"user", content:
+      `CASE RUBRIC STATUS:\n${rubricStr}\n\nFULL TRANSCRIPT:\n${transcript.join("\n")}\n\nWrite the debrief JSON.`}], 1000);
+    let d;
+    try { d = JSON.parse(fb.replace(/```json|```/g,"").trim()); }
+    catch(_){ d = {score:"—", summary:fb, strengths:[], growth:[], missed:"", disposition:""}; }
+    renderDebrief(d);
+  } catch(e){
+    document.getElementById("debriefBody").innerHTML = "<p class='err'>Could not generate debrief: "+escapeHtml(e.message)+"</p>";
+  }
+  setBusy(false);
+}
+
+function renderDebrief(d){
+  document.getElementById("debriefSub").textContent = CASES[current].name + " · "+CASES[current].triage;
+  document.getElementById("scoreNum").textContent = d.score ?? "—";
+  const html = `
+    <p>${escapeHtml(d.summary||"")}</p>
+    ${d.strengths&&d.strengths.length?`<h4>What you did well</h4><ul>${d.strengths.map(s=>`<li>${escapeHtml(s)}</li>`).join("")}</ul>`:""}
+    ${d.growth&&d.growth.length?`<h4>Growth areas</h4><ul>${d.growth.map(s=>`<li>${escapeHtml(s)}</li>`).join("")}</ul>`:""}
+    ${d.missed?`<h4>Key clinical moment</h4><p>${escapeHtml(d.missed)}</p>`:""}
+    ${d.disposition?`<h4>Disposition</h4><p>${escapeHtml(d.disposition)}</p>`:""}`;
+  document.getElementById("debriefBody").innerHTML = html;
+}
+function closeDebrief(){ document.getElementById("overlay").classList.remove("active"); goHome(); }
+
+/* ============================================================
+   UI HELPERS
+============================================================ */
+function addMsg(role, label, text, isHtml=false){
+  const box = document.getElementById("messages");
+  const el = document.createElement("div");
+  el.className = "msg "+role;
+  el.innerHTML = `<div class="label">${label}</div><div class="bubble">${isHtml?text:escapeHtml(text)}</div>`;
+  box.appendChild(el); box.scrollTop = box.scrollHeight;
+  return el;
+}
+function addTyping(role,label){
+  const box = document.getElementById("messages");
+  const el = document.createElement("div");
+  el.className="msg "+role;
+  el.innerHTML = `<div class="label">${label}</div><div class="bubble"><div class="typing"><span></span><span></span><span></span></div></div>`;
+  box.appendChild(el); box.scrollTop = box.scrollHeight;
+  return el;
+}
+function setBusy(b){
+  document.getElementById("sendBtn").disabled=b;
+  document.getElementById("endBtn").disabled=b;
+}
+function showErr(m){ const e=document.getElementById("errBox"); e.textContent=m; e.style.display="block"; }
+function escapeHtml(s){ return (s||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;"); }
+function show(id){ document.querySelectorAll(".screen").forEach(s=>s.classList.remove("active")); document.getElementById(id).classList.add("active"); }
+function goHome(){ show("select"); current=null; }
+
+document.getElementById("input").addEventListener("keydown",e=>{
+  if(e.key==="Enter" && !e.shiftKey){ e.preventDefault(); if(!document.getElementById("sendBtn").disabled) sendTurn(); }
+});
+
+// Register the service worker so the app can be installed to a home screen.
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("/sw.js").catch(() => {});
+  });
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,33 @@
+/* ════════════════════════════════════════════════════════════════════════════
+   COLOR PALETTE & TYPOGRAPHY
+   ════════════════════════════════════════════════════════════════════════════ */
+
+:root {
+  /* Background & panels */
+  --bg: #0e1116;
+  --panel: #161b22;
+  --panel-2: #1c232d;
+  --line: #2a323d;
+  
+  /* Text */
+  --ink: #e6edf3;
+  --ink-dim: #8b97a5;
+  
+  /* Accent colors */
+  --accent: #4ade80;
+  --accent-dim: #1f7a45;
+  --patient: #5e9eff;
+  --instructor: #f0a868;
+  --danger: #ff6b6b;
+  
+  /* Typography */
+  --mono: 'IBM Plex Mono', monospace;
+  --sans: 'IBM Plex Sans', sans-serif;
+  --serif: 'Newsreader', serif;
+  
+  /* Special case tags */
+  --tag-mdd: #5e9eff;
+  --tag-gad: #4ade80;
+  --tag-scz: #f0a868;
+  --tag-mania: #e879c9;
+}
