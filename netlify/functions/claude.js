@@ -51,21 +51,27 @@ exports.handler = async (event) => {
 };
 
 // ═══════════════════════════════════════════════════════════════════════════
-// CHAT  — OpenRouter relay
+// CHAT  — OpenRouter / Anthropic relay
 // Expects body: { messages: [...], systemPrompt: "..." }
 // Returns:      { patientReply: "...", instructorFeedback: "..." }
 // ═══════════════════════════════════════════════════════════════════════════
 async function handleChat(event, corsHeaders) {
   const OPENROUTER_API_KEY = process.env.OPENROUTER_API_KEY;
-  const MODEL = process.env.OPENROUTER_MODEL || "anthropic/claude-sonnet-4-5";
+  const ANTHROPIC_API_KEY = process.env.ANTHROPIC_API_KEY;
+  const OPENROUTER_MODEL = process.env.OPENROUTER_MODEL || "anthropic/claude-sonnet-4-5";
+  const ANTHROPIC_MODEL = normalizeAnthropicModel(
+    process.env.ANTHROPIC_MODEL || process.env.OPENROUTER_MODEL
+  );
 
-  if (!OPENROUTER_API_KEY) {
+  const provider = OPENROUTER_API_KEY ? "openrouter" : ANTHROPIC_API_KEY ? "anthropic" : null;
+
+  if (!provider) {
     return {
       statusCode: 500,
       headers: corsHeaders,
       body: JSON.stringify({
         error:
-          "OPENROUTER_API_KEY is not set. Add it in Netlify → Site settings → Environment variables.",
+          "Set either OPENROUTER_API_KEY or ANTHROPIC_API_KEY in Netlify → Site settings → Environment variables.",
       }),
     };
   }
@@ -83,38 +89,18 @@ async function handleChat(event, corsHeaders) {
   }
 
   // ── 1. Patient reply ───────────────────────────────────────────────────
-  const patientResponse = await fetch(
-    "https://openrouter.ai/api/v1/chat/completions",
-    {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${OPENROUTER_API_KEY}`,
-        "HTTP-Referer": "https://er-psych-sim.netlify.app", // update to your live URL
-        "X-Title": "ER Psych Sim",
-      },
-      body: JSON.stringify({
-        model: MODEL,
-        max_tokens: 150,
-        messages: [
-          { role: "system", content: systemPrompt },
-          ...messages,
-        ],
-      }),
-    }
-  );
-
-  if (!patientResponse.ok) {
-    const errText = await patientResponse.text();
-    throw new Error(`OpenRouter patient call failed: ${errText}`);
-  }
-
-  const patientData = await patientResponse.json();
-  let patientReply =
-    patientData.choices?.[0]?.message?.content || "(no response)";
+  const patientReply = await createChatCompletion({
+    provider,
+    apiKey: provider === "openrouter" ? OPENROUTER_API_KEY : ANTHROPIC_API_KEY,
+    model: provider === "openrouter" ? OPENROUTER_MODEL : ANTHROPIC_MODEL,
+    systemPrompt,
+    messages,
+    maxTokens: 150,
+    label: "patient",
+  });
 
   // Format patient reply for display
-  patientReply = patientReply
+  let formattedPatientReply = patientReply
     // Put action/narrative cues on their own lines
     .replace(/\s*(\*[^*]+\*)\s*/g, "\n\n$1\n\n")
     // Add spacing between narrative and dialogue blocks
@@ -122,7 +108,7 @@ async function handleChat(event, corsHeaders) {
     .trim();
 
   // Convert action markers into markdown-style italic paragraphs.
-  patientReply = patientReply.replace(
+  formattedPatientReply = formattedPatientReply.replace(
     /^\*([^*]+)\*$/gm,
     "\n*$1*\n"
   );
@@ -146,38 +132,120 @@ async function handleChat(event, corsHeaders) {
     ];
 
     const instructorResponse = await fetch(
-      "https://openrouter.ai/api/v1/chat/completions",
-      {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${OPENROUTER_API_KEY}`,
-          "HTTP-Referer": "https://er-psych-sim.netlify.app",
-          "X-Title": "ER Psych Sim",
-        },
-        body: JSON.stringify({
-          model: MODEL,
-          max_tokens: 75,
-          messages: [
-            { role: "system", content: instructorPrompt },
-            ...instructorMessages,
-          ],
-        }),
-      }
+      provider === "openrouter"
+        ? "https://openrouter.ai/api/v1/chat/completions"
+        : "https://api.anthropic.com/v1/messages",
+      provider === "openrouter"
+        ? {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              Authorization: `Bearer ${OPENROUTER_API_KEY}`,
+              "HTTP-Referer": "https://er-psych-sim.netlify.app",
+              "X-Title": "ER Psych Sim",
+            },
+            body: JSON.stringify({
+              model: OPENROUTER_MODEL,
+              max_tokens: 75,
+              messages: [
+                { role: "system", content: instructorPrompt },
+                ...instructorMessages,
+              ],
+            }),
+          }
+        : {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              "x-api-key": ANTHROPIC_API_KEY,
+              "anthropic-version": "2023-06-01",
+            },
+            body: JSON.stringify({
+              model: ANTHROPIC_MODEL,
+              max_tokens: 75,
+              system: instructorPrompt,
+              messages: instructorMessages,
+            }),
+          }
     );
 
     if (instructorResponse.ok) {
       const instructorData = await instructorResponse.json();
-      instructorFeedback =
-        instructorData.choices?.[0]?.message?.content || "";
+      instructorFeedback = extractChatText(provider, instructorData) || "";
     }
   }
 
   return {
     statusCode: 200,
     headers: { ...corsHeaders, "Content-Type": "application/json" },
-    body: JSON.stringify({ patientReply, instructorFeedback }),
+    body: JSON.stringify({ patientReply: formattedPatientReply, instructorFeedback }),
   };
+}
+
+function normalizeAnthropicModel(model) {
+  if (!model) {
+    return "claude-sonnet-4-20250514";
+  }
+
+  return model.includes("/") ? model.split("/").pop() : model;
+}
+
+async function createChatCompletion({ provider, apiKey, model, systemPrompt, messages, maxTokens, label }) {
+  const response = await fetch(
+    provider === "openrouter"
+      ? "https://openrouter.ai/api/v1/chat/completions"
+      : "https://api.anthropic.com/v1/messages",
+    provider === "openrouter"
+      ? {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${apiKey}`,
+            "HTTP-Referer": "https://er-psych-sim.netlify.app",
+            "X-Title": "ER Psych Sim",
+          },
+          body: JSON.stringify({
+            model,
+            max_tokens: maxTokens,
+            messages: [
+              { role: "system", content: systemPrompt },
+              ...messages,
+            ],
+          }),
+        }
+      : {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "x-api-key": apiKey,
+            "anthropic-version": "2023-06-01",
+          },
+          body: JSON.stringify({
+            model,
+            max_tokens: maxTokens,
+            system: systemPrompt,
+            messages,
+          }),
+        }
+  );
+
+  if (!response.ok) {
+    const errText = await response.text();
+    throw new Error(`${provider === "openrouter" ? "OpenRouter" : "Anthropic"} ${label} call failed: ${errText}`);
+  }
+
+  const data = await response.json();
+  return extractChatText(provider, data) || "(no response)";
+}
+
+function extractChatText(provider, data) {
+  if (provider === "openrouter") {
+    return data.choices?.[0]?.message?.content || "";
+  }
+
+  return Array.isArray(data.content)
+    ? data.content.filter((block) => block.type === "text").map((block) => block.text).join("")
+    : "";
 }
 
 // ═══════════════════════════════════════════════════════════════════════════

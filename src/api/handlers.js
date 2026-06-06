@@ -20,7 +20,24 @@ export async function callClaude(system, messages, maxTokens = 600) {
   });
 
   if (!res.ok) {
-    throw new Error(`API ${res.status}`);
+    let detail = "";
+    try {
+      const bodyText = await res.text();
+      if (bodyText) {
+        const parsed = JSON.parse(bodyText);
+        detail = parsed.error || bodyText;
+      }
+    } catch (_) {
+      detail = "";
+    }
+
+    if (res.status === 405 || res.status === 404) {
+      throw new Error(
+        "The Claude backend is not running on this host. Open the app through Netlify Dev or a deployed Netlify site so /.netlify/functions/claude can handle POST requests."
+      );
+    }
+
+    throw new Error(detail || `API ${res.status}`);
   }
 
   const data = await res.json();
